@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}{{ db_name }} - RDS Backup{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-4">
+    <a href="/" class="btn btn-sm btn-outline-secondary me-3"><i class="bi bi-arrow-left"></i></a>
+    <h3 class="fw-bold mb-0">{{ db_name }}</h3>
+    <span class="badge bg-primary ms-3 fs-6">{{ snapshots|length }} snapshots</span>
+</div>
+
+{% if runs %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-semibold"><i class="bi bi-clock-history me-2"></i>Backup History</h6>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Run</th>
+                        <th>Status</th>
+                        <th>Size</th>
+                        <th>File</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for run in runs | reverse %}
+                    <tr>
+                        <td class="small">{{ run.timestamp }}</td>
+                        <td>
+                            {% if run.status == "success" %}
+                                <span class="badge bg-success">OK</span>
+                            {% else %}
+                                <span class="badge bg-danger">{{ run.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="small">{{ format_size(run.size) if run.get('size') else '-' }}</td>
+                        <td class="small text-secondary">{{ run.get('file', '-') }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-semibold"><i class="bi bi-cloud-check me-2"></i>Available Snapshots (OneDrive)</h6>
+    </div>
+    <div class="card-body p-0">
+        {% if snapshots %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Filename</th>
+                        <th>Size</th>
+                        <th>Modified</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for snap in snapshots | sort(attribute='modified', reverse=True) %}
+                    <tr>
+                        <td class="font-monospace small">
+                            {{ snap.name }}
+                            {% if snap.parts > 1 %}
+                                <span class="badge bg-info ms-1">{{ snap.parts }} parts</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ format_size(snap.size) }}</td>
+                        <td class="small">{{ time_ago(snap.modified) }}<br><span class="text-secondary">{{ snap.modified[:19] }}</span></td>
+                        <td>
+                            <a href="/restore/{{ db_name }}/{{ snap.timestamp }}" class="btn btn-sm btn-outline-success">
+                                <i class="bi bi-arrow-counterclockwise"></i> Restore
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-4 text-center text-secondary">
+            <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+            No snapshots found in OneDrive
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

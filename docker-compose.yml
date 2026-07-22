@@ -1,0 +1,16 @@
+services:
+  rds-backup:
+    build: .
+    container_name: rds-backup
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - rds-data:/data
+    env_file:
+      - .env
+    environment:
+      - BACKUP_CRON=${BACKUP_CRON:-0 4 * * *}
+
+volumes:
+  rds-data:

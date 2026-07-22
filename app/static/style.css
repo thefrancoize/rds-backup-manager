@@ -1,0 +1,11 @@
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+.sidebar { box-shadow: 2px 0 8px rgba(0,0,0,0.1); }
+.sidebar .nav-link { border-radius: 6px; padding: 10px 14px; margin-bottom: 2px; }
+.sidebar .nav-link:hover { background: rgba(255,255,255,0.1); color: #fff !important; }
+.sidebar .nav-link.active { background: rgba(13,110,253,0.2); color: #6ea8fe !important; }
+.card { border-radius: 10px; }
+.table th { font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; color: #6c757d; }
+.table td { vertical-align: middle; }
+.badge { font-weight: 500; padding: 5px 10px; }
+.btn-sm i { font-size: 14px; }
+pre { white-space: pre-wrap; word-break: break-all; }

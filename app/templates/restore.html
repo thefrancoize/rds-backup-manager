@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Restore {{ db_name }} - RDS Backup{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-4">
+    <a href="/db/{{ db_name }}" class="btn btn-sm btn-outline-secondary me-3"><i class="bi bi-arrow-left"></i></a>
+    <h3 class="fw-bold mb-0">Restore: {{ db_name }}</h3>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <div class="mb-3">
+            <label class="form-label fw-semibold">Backup Snapshot</label>
+            <input type="text" class="form-control" value="{{ db_name }} / {{ timestamp }}*" readonly>
+        </div>
+        <div class="mb-3">
+            <label class="form-label fw-semibold">Target Database URL</label>
+            <input type="text" class="form-control font-monospace" id="targetUrl" placeholder="postgresql://user:pass@host:5432/dbname">
+            <div class="form-text">Connection string for the target PostgreSQL database</div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label fw-semibold">Schema Verification</label>
+            <button class="btn btn-outline-info btn-sm" id="verifyBtn" onclick="verifySchema()">
+                <i class="bi bi-search"></i> Compare Schema
+            </button>
+            <div id="schemaResult" class="mt-2 small"></div>
+        </div>
+        <button class="btn btn-success" id="restoreBtn" onclick="startRestore()" disabled>
+            <i class="bi bi-arrow-counterclockwise"></i> Start Restore
+        </button>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm" id="progressCard" style="display:none;">
+    <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-semibold"><i class="bi bi-gear me-2"></i>Restore Progress</h6>
+    </div>
+    <div class="card-body">
+        <div class="progress mb-3" style="height: 10px;">
+            <div class="progress-bar progress-bar-striped progress-bar-animated" id="progressBar" style="width: 0%"></div>
+        </div>
+        <pre id="restoreLogs" class="bg-dark text-light p-3 rounded" style="height: 300px; overflow-y: auto; font-size: 12px;"></pre>
+    </div>
+</div>
+
+<script>
+let taskId = null;
+let eventSource = null;
+
+function verifySchema() {
+    const target = document.getElementById('targetUrl').value;
+    if (!target) { alert('Enter a target database URL'); return; }
+    const btn = document.getElementById('verifyBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Checking...';
+    document.getElementById('schemaResult').innerHTML = '';
+
+    const db = '{{ db_name }}';
+    fetch('/api/databases/' + encodeURIComponent(db))
+        .then(r => r.json())
+        .then(data => {
+            if (data.snapshots && data.snapshots.length > 0) {
+                let html = '<div class="alert alert-success"><i class="bi bi-check-circle"></i> Available snapshots: ' + data.snapshots.length + '</div>';
+                document.getElementById('schemaResult').innerHTML = html;
+                document.getElementById('restoreBtn').disabled = false;
+            } else {
+                document.getElementById('schemaResult').innerHTML = '<div class="alert alert-danger">No snapshots found in OneDrive</div>';
+            }
+        })
+        .catch(e => {
+            document.getElementById('schemaResult').innerHTML = '<div class="alert alert-danger">Error: ' + e.message + '</div>';
+        })
+        .finally(() => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-search"></i> Compare Schema';
+        });
+}
+
+function startRestore() {
+    const target = document.getElementById('targetUrl').value;
+    if (!target) { alert('Enter a target database URL'); return; }
+    if (!confirm('This will overwrite the target database. Continue?')) return;
+
+    document.getElementById('restoreBtn').disabled = true;
+    document.getElementById('progressCard').style.display = 'block';
+    const logEl = document.getElementById('restoreLogs');
+    logEl.textContent = '';
+
+    fetch('/api/restore', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            db: '{{ db_name }}',
+            timestamp: '{{ timestamp }}',
+            target: target
+        })
+    })
+    .then(r => r.json())
+    .then(data => {
+        taskId = data.task_id;
+        const bar = document.getElementById('progressBar');
+        bar.style.width = '50%';
+
+        eventSource = new EventSource('/api/restore/status/' + taskId);
+        eventSource.onmessage = function(event) {
+            const data = JSON.parse(event.data);
+            logEl.textContent = data.all_logs.join('\n');
+            logEl.scrollTop = logEl.scrollHeight;
+
+            if (data.status === 'success') {
+                bar.style.width = '100%';
+                bar.className = 'progress-bar bg-success';
+                logEl.textContent += '\n\n? Restore completed successfully';
+                eventSource.close();
+            } else if (data.status === 'error') {
+                bar.className = 'progress-bar bg-danger';
+                logEl.textContent += '\n\n? Restore failed';
+                eventSource.close();
+            }
+        };
+        eventSource.onerror = function() {
+            logEl.textContent += '\n\nConnection lost';
+            eventSource.close();
+        };
+    })
+    .catch(e => {
+        logEl.textContent = 'Error: ' + e.message;
+    });
+}
+</script>
+{% endblock %}
